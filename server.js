@@ -24,6 +24,7 @@ const couponRoutes = require("./routes/couponRoutes");
 const reviewRoutes = require("./routes/reviewRoutes");
 const bannerRoutes = require("./routes/bannerRoutes");
 const { publicRouter: heroBannerPublicRoutes } = require("./routes/heroBannerRoutes");
+const { publicRouter: deliveryPublicRoutes } = require("./routes/deliveryRoutes");
 const userAddressRoutes = require("./routes/userAddressRoutes");
 const shippingRoutes = require("./routes/shippingRoutes");
 
@@ -124,6 +125,7 @@ app.use("/api/coupons", couponRoutes);
 app.use("/api/products", reviewRoutes);
 app.use("/api/banners", bannerRoutes);
 app.use("/api/hero-banners", heroBannerPublicRoutes);
+app.use("/api/delivery", deliveryPublicRoutes);
 app.use("/api/user/addresses", userAddressRoutes);
 app.use("/api/shipping", shippingRoutes);
 

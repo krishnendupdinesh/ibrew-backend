@@ -71,8 +71,14 @@ router.post("/banners", bannerController.createBanner);
 router.put("/banners/:id", bannerController.updateBanner);
 router.delete("/banners/:id", bannerController.deleteBanner);
 
+const { adminChargesRouter, adminSettingsRouter } = require("./deliveryRoutes");
+
 // Hero banner management (homepage slideshow)
 router.use("/hero-banners", require("./heroBannerRoutes").adminRouter);
+
+// Delivery charges & free-delivery settings management
+router.use("/delivery-charges", adminChargesRouter);
+router.use("/delivery-settings", adminSettingsRouter);
 
 // Bulk quotation catalog management
 router.get("/bulk-products", bulkProductController.getAdminBulkProducts);

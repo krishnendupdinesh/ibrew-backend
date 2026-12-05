@@ -42,6 +42,7 @@ async function runEnhancementsMigration() {
   }
 
   // 3. Add order payment & coupon columns
+  await ensureColumn("orders", "delivery_charge", "DECIMAL(12,2) NOT NULL DEFAULT 0.00");
   await ensureColumn("orders", "coupon_code", "VARCHAR(50) NOT NULL DEFAULT ''");
   await ensureColumn("orders", "coupon_discount", "DECIMAL(12,2) NOT NULL DEFAULT 0.00");
   await ensureColumn("orders", "razorpay_order_id", "VARCHAR(100) NOT NULL DEFAULT ''");

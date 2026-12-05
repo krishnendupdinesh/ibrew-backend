@@ -1,3 +1,5 @@
+const deliveryService = require("../services/deliveryService");
+
 // Indian PIN Code serviceability and delivery estimator
 const PINCODE_ZONES = {
   "1": { name: "North India (Delhi/Punjab/Haryana/HP/J&K)", daysMin: 3, daysMax: 5, cod: true },
@@ -45,7 +47,7 @@ exports.estimateDelivery = async (req, res) => {
     const dateRangeStr = `${minDeliveryDate.toLocaleDateString("en-IN", formatOpt)} - ${maxDeliveryDate.toLocaleDateString("en-IN", formatOpt)}`;
 
     const parsedTotal = parseFloat(cartTotal) || 0;
-    const shippingFee = parsedTotal >= 499 ? 0 : 50;
+    const delivery = await deliveryService.calculateDeliveryForSubtotal(parsedTotal);
 
     res.json({
       success: true,
@@ -55,8 +57,8 @@ exports.estimateDelivery = async (req, res) => {
       estimatedDelivery: dateRangeStr,
       minDays: zoneInfo.daysMin,
       maxDays: zoneInfo.daysMax,
-      deliveryCharge: shippingFee,
-      freeDeliveryThreshold: 499,
+      deliveryCharge: delivery.deliveryCharge,
+      freeDeliveryThreshold: delivery.freeDeliveryAbove,
       codAvailable: zoneInfo.cod,
       courierPartner: "Delhivery / Blue Dart Express",
     });

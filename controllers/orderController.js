@@ -2,6 +2,7 @@ const crypto = require("crypto");
 const Razorpay = require("razorpay");
 const Order = require("../models/Order");
 const Coupon = require("../models/Coupon");
+const deliveryService = require("../services/deliveryService");
 const { getPool } = require("../config/mysql");
 const { ensureDefaultProducts } = require("./productController");
 const { getUserFromCookie } = require("../middleware/auth");
@@ -140,6 +141,7 @@ async function calculateCartTotalOnServer(items, couponCode, customerEmail, cust
   // Coupon calculation verified strictly on server
   let couponDiscount = 0;
   let validCouponCode = null;
+  let hasFreeShippingCoupon = false;
   if (couponCode) {
     const couponCheck = await Coupon.validateForCart(couponCode, {
       subtotal: verifiedSubtotal,
@@ -149,10 +151,12 @@ async function calculateCartTotalOnServer(items, couponCode, customerEmail, cust
     if (couponCheck.valid) {
       validCouponCode = couponCheck.coupon.code;
       couponDiscount = couponCheck.coupon.discountAmount || 0;
+      hasFreeShippingCoupon = Boolean(couponCheck.coupon.freeShipping);
     }
   }
 
-  const shipping = verifiedSubtotal >= 499 ? 0 : 50;
+  const delivery = await deliveryService.calculateDeliveryForSubtotal(verifiedSubtotal);
+  const shipping = hasFreeShippingCoupon ? 0 : delivery.deliveryCharge;
   const savings = couponDiscount;
   const total = Math.max(0, verifiedSubtotal - couponDiscount + shipping);
 
@@ -161,6 +165,7 @@ async function calculateCartTotalOnServer(items, couponCode, customerEmail, cust
     couponDiscount,
     validCouponCode,
     shipping,
+    deliveryCharge: shipping,
     savings,
     total,
     verifiedItems,
@@ -442,6 +447,7 @@ async function createOrder(req, res) {
       items: calculation.verifiedItems,
       subtotal: calculation.verifiedSubtotal,
       shipping: calculation.shipping,
+      deliveryCharge: calculation.deliveryCharge,
       savings: calculation.savings,
       total: calculation.total,
       couponCode: calculation.validCouponCode,

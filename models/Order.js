@@ -40,7 +40,8 @@ function formatOrderRow(row, itemRows = []) {
     },
     items: itemRows.map(formatOrderItemRow),
     subtotal: Number(row.subtotal || 0),
-    shipping: Number(row.shipping || 0),
+    shipping: Number(row.delivery_charge ?? row.shipping ?? 0),
+    deliveryCharge: Number(row.delivery_charge ?? row.shipping ?? 0),
     savings: Number(row.savings || 0),
     couponCode: row.coupon_code || "",
     couponDiscount: Number(row.coupon_discount || 0),
@@ -292,12 +293,14 @@ const Order = {
       const mongoId = data.mongoId ? String(data.mongoId) : null;
       const invoiceNumber = `INV-${String(data.orderId).trim()}`;
 
+      const deliveryCharge = Number(data.deliveryCharge ?? data.shipping ?? 0);
+
       const [orderRes] = await conn.execute(
         `INSERT INTO \`orders\`
          (\`mongo_id\`, \`order_id\`, \`customer_name\`, \`customer_email\`, \`customer_phone\`, \`customer_address\`, \`customer_city\`, \`customer_state\`, \`customer_pincode\`, \`customer_notes\`,
-          \`subtotal\`, \`shipping\`, \`savings\`, \`total\`, \`coupon_code\`, \`coupon_discount\`, \`razorpay_order_id\`, \`razorpay_payment_id\`, \`razorpay_signature\`, \`invoice_number\`,
+          \`subtotal\`, \`shipping\`, \`delivery_charge\`, \`savings\`, \`total\`, \`coupon_code\`, \`coupon_discount\`, \`razorpay_order_id\`, \`razorpay_payment_id\`, \`razorpay_signature\`, \`invoice_number\`,
           \`payment_method\`, \`payment_status\`, \`status\`, \`tracking_number\`, \`courier_name\`, \`admin_notes\`, \`confirmed_at\`, \`shipped_at\`, \`delivered_at\`)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           mongoId,
           String(data.orderId).trim(),
@@ -310,7 +313,8 @@ const Order = {
           String(cust.pincode || "").trim(),
           String(cust.notes || "").trim(),
           Number(data.subtotal || 0),
-          Number(data.shipping || 0),
+          deliveryCharge,
+          deliveryCharge,
           Number(data.savings || 0),
           Number(data.total || 0),
           // These columns are NOT NULL DEFAULT '' -> use "" instead of null (MySQL strict mode)

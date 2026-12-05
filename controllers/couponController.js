@@ -18,10 +18,17 @@ async function applyCoupon(req, res) {
       return res.status(400).json({ error: result.error });
     }
 
+    const message =
+      result.coupon.freeShipping && result.coupon.discountAmount === 0
+        ? `Coupon "${result.coupon.code}" applied! Free delivery unlocked.`
+        : result.coupon.freeShipping
+          ? `Coupon "${result.coupon.code}" applied! You saved ₹${result.coupon.discountAmount} + Free delivery.`
+          : `Coupon "${result.coupon.code}" applied successfully! You saved ₹${result.coupon.discountAmount}.`;
+
     return res.json({
       valid: true,
       coupon: result.coupon,
-      message: `Coupon "${result.coupon.code}" applied successfully! You saved ₹${result.coupon.discountAmount}.`,
+      message,
     });
   } catch (err) {
     console.error("applyCoupon error:", err);
