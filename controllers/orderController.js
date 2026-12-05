@@ -631,7 +631,7 @@ async function getOrderInvoice(req, res) {
       });
     }
 
-    const isInterState = (order.customer?.state || "").toLowerCase() !== "karnataka";
+    const isInterState = (order.customer?.state || "").toLowerCase() !== "kerala";
     const subtotal = order.subtotal || 0;
     const discount = order.couponDiscount || order.savings || 0;
     const taxableAmount = Math.max(0, subtotal - discount);
@@ -647,12 +647,12 @@ async function getOrderInvoice(req, res) {
       orderId: order.orderId,
       orderDate: order.createdAt,
       businessDetails: {
-        companyName: "Imaan's Artisanal Products Pvt. Ltd.",
-        brandName: "Imaan's Artisanal Coffee & Spices",
-        addressLine1: "Estate Road, Madikeri, Coorg",
-        city: "Kodagu",
-        state: "Karnataka",
-        pincode: "571201",
+        companyName: "Imaan's Trading",
+        brandName: "Imaan's Trading",
+        addressLine1: "NH-66, Arikady, Kumbala",
+        city: "Kasaragod",
+        state: "Kerala",
+        pincode: "671321",
         country: "India",
         gstin: process.env.BUSINESS_GSTIN || "29AAAAI0000A1Z5",
         pan: process.env.BUSINESS_PAN || "AAAAI0000A",
