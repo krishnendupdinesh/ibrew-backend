@@ -5,7 +5,7 @@ const bulkProductController = require("../controllers/bulkProductController");
 
 const express = require("express");
 const { requireLogin, requireAdmin } = require("../middleware/auth");
-const { getQuotes, updateQuoteStatus, getUsers } = require("../controllers/adminController");
+const { getQuotes, updateQuoteStatus, getUsers, deleteUser } = require("../controllers/adminController");
 const {
   getAdminProducts,
   createProduct,
@@ -40,6 +40,7 @@ router.get("/export/orders.csv", exportOrdersCSV);
 router.get("/quotes", getQuotes);
 router.patch("/quotes", updateQuoteStatus);
 router.get("/users", getUsers);
+router.delete("/users/:id", deleteUser);
 
 // Product & Inventory management
 router.get("/products", getAdminProducts);

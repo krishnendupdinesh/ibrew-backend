@@ -188,6 +188,160 @@ const User = {
 
     return User.findById(id);
   },
+
+  // Deletes a customer account and all data stored about them across all tables inside a transaction.
+  async deleteWithAllData(id) {
+    const raw = String(id || "").trim();
+    if (!/^\d+$/.test(raw)) return null;
+    const userId = Number(raw);
+
+    const pool = getPool();
+    const conn = await pool.getConnection();
+    const affectedProductIds = [];
+
+    try {
+      await conn.beginTransaction();
+
+      const [userRows] = await conn.execute(
+        "SELECT id, name, email, phone, role FROM `users` WHERE `id` = ? LIMIT 1 FOR UPDATE",
+        [userId]
+      );
+      if (userRows.length === 0) {
+        await conn.rollback();
+        return null;
+      }
+
+      const user = userRows[0];
+      if (user.role === "admin") {
+        await conn.rollback();
+        const err = new Error("Admin accounts cannot be deleted.");
+        err.statusCode = 400;
+        throw err;
+      }
+
+      const cleanEmail = String(user.email || "").trim().toLowerCase();
+      const cleanPhone = String(user.phone || "").trim();
+
+      // 1. Delete saved addresses and auth/reset tokens
+      const [addrRes] = await conn.execute("DELETE FROM `user_addresses` WHERE `user_id` = ?", [userId]);
+      await conn.execute("DELETE FROM `refresh_tokens` WHERE `user_id` = ?", [userId]);
+      await conn.execute("DELETE FROM `password_reset_tokens` WHERE `user_id` = ?", [userId]);
+
+      // 2. Delete product reviews by this user and collect affected products to re-sync ratings
+      const reviewConds = ["`user_id` = ?"];
+      const reviewParams = [userId];
+      if (cleanEmail) {
+        reviewConds.push("(`customer_email` <> '' AND LOWER(`customer_email`) = ?)");
+        reviewParams.push(cleanEmail);
+      }
+      const reviewWhere = reviewConds.join(" OR ");
+      const [revProds] = await conn.execute(
+        `SELECT DISTINCT \`product_id\` FROM \`product_reviews\` WHERE ${reviewWhere}`,
+        reviewParams
+      );
+      for (const r of revProds) {
+        if (r.product_id) affectedProductIds.push(r.product_id);
+      }
+      const [revRes] = await conn.execute(
+        `DELETE FROM \`product_reviews\` WHERE ${reviewWhere}`,
+        reviewParams
+      );
+
+      // 3. Delete bulk quotes (quote_items cascade via FK)
+      const quoteConds = ["`user_id` = ?"];
+      const quoteParams = [userId];
+      if (cleanEmail) {
+        quoteConds.push("(`contact_email` <> '' AND LOWER(`contact_email`) = ?)");
+        quoteParams.push(cleanEmail);
+      }
+      if (cleanPhone) {
+        quoteConds.push("(`contact_phone` <> '' AND `contact_phone` = ?)");
+        quoteParams.push(cleanPhone);
+      }
+      const [quoteRes] = await conn.execute(
+        `DELETE FROM \`quotes\` WHERE ${quoteConds.join(" OR ")}`,
+        quoteParams
+      );
+
+      // 4. Delete orders, order notifications, and coupon usages (order_items cascade via FK)
+      let deletedOrders = 0;
+      const orderConds = [];
+      const orderParams = [];
+      if (cleanEmail) {
+        orderConds.push("(`customer_email` <> '' AND LOWER(`customer_email`) = ?)");
+        orderParams.push(cleanEmail);
+      }
+      if (cleanPhone) {
+        orderConds.push("(`customer_phone` <> '' AND `customer_phone` = ?)");
+        orderParams.push(cleanPhone);
+      }
+      if (orderConds.length > 0) {
+        const orderWhere = orderConds.join(" OR ");
+        const [orderRows] = await conn.execute(
+          `SELECT \`order_id\` FROM \`orders\` WHERE ${orderWhere}`,
+          orderParams
+        );
+        if (orderRows.length > 0) {
+          const orderIds = orderRows.map((o) => o.order_id).filter(Boolean);
+          if (orderIds.length > 0) {
+            const placeholders = orderIds.map(() => "?").join(", ");
+            await conn.execute(
+              `DELETE FROM \`order_notifications\` WHERE \`order_id\` IN (${placeholders})`,
+              orderIds
+            );
+            await conn.execute(
+              `DELETE FROM \`coupon_usages\` WHERE \`order_id\` IN (${placeholders})`,
+              orderIds
+            );
+          }
+          const [ordRes] = await conn.execute(
+            `DELETE FROM \`orders\` WHERE ${orderWhere}`,
+            orderParams
+          );
+          deletedOrders = ordRes.affectedRows;
+        }
+      }
+
+      // 5. Delete any remaining coupon usages tied to this user's email or phone
+      const usageConds = [];
+      const usageParams = [];
+      if (cleanEmail) {
+        usageConds.push("(`customer_email` <> '' AND LOWER(`customer_email`) = ?)");
+        usageParams.push(cleanEmail);
+      }
+      if (cleanPhone) {
+        usageConds.push("(`customer_phone` <> '' AND `customer_phone` = ?)");
+        usageParams.push(cleanPhone);
+      }
+      if (usageConds.length > 0) {
+        await conn.execute(
+          `DELETE FROM \`coupon_usages\` WHERE ${usageConds.join(" OR ")}`,
+          usageParams
+        );
+      }
+
+      // 6. Delete the user row
+      await conn.execute("DELETE FROM `users` WHERE `id` = ?", [userId]);
+
+      await conn.commit();
+
+      return {
+        deletedUserId: String(userId),
+        email: cleanEmail,
+        phone: cleanPhone,
+        deletedAddresses: addrRes.affectedRows,
+        deletedReviews: revRes.affectedRows,
+        deletedQuotes: quoteRes.affectedRows,
+        deletedOrders,
+        affectedProductIds,
+      };
+    } catch (err) {
+      await conn.rollback();
+      throw err;
+    } finally {
+      conn.release();
+    }
+  },
 };
 
 module.exports = User;

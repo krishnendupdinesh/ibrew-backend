@@ -2,6 +2,7 @@
 const Quote = require("../models/Quote");
 const User = require("../models/User");
 const Product = require("../models/Product");
+const Review = require("../models/Review");
 const { getPool } = require("../config/mysql");
 
 const ALLOWED_STATUS = ["new", "contacted", "quoted", "closed"];
@@ -43,6 +44,42 @@ async function getUsers(req, res) {
     res.json({ users });
   } catch (error) {
     res.status(500).json({ error: "Could not load users." });
+  }
+}
+
+// DELETE /api/admin/users/:id -> delete a customer and all their database records
+async function deleteUser(req, res) {
+  try {
+    const { id } = req.params;
+    if (String(req.user?.id || "") === String(id || "").trim()) {
+      return res.status(400).json({ error: "You cannot delete your own account." });
+    }
+
+    const summary = await User.deleteWithAllData(id);
+    if (!summary) {
+      return res.status(404).json({ error: "User not found." });
+    }
+
+    // Re-sync product ratings for any products whose reviews were removed
+    for (const productId of summary.affectedProductIds || []) {
+      try {
+        await Review.syncProductRating(productId);
+      } catch (err) {
+        console.warn("Failed to sync rating after user delete:", err.message);
+      }
+    }
+
+    res.json({
+      success: true,
+      message: "User and all associated data deleted.",
+      deleted: summary,
+    });
+  } catch (error) {
+    if (error.statusCode === 400) {
+      return res.status(400).json({ error: error.message });
+    }
+    console.error("deleteUser error:", error.message);
+    res.status(500).json({ error: "Could not delete user." });
   }
 }
 
@@ -256,6 +293,7 @@ module.exports = {
   getQuotes,
   updateQuoteStatus,
   getUsers,
+  deleteUser,
   getAnalytics,
   getLowStockAlerts,
   restockItem,
